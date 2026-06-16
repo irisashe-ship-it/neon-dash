@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Neon Dash v2 - Juego hyper-casual mejorado con power-ups, vidas, tienda y más.">
+    <meta name="theme-color" content="#0f172a">
+    <title>Neon Dash v2 • Hyper Casual</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;display=swap');
+        
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .pixel-font { font-family: 'Press Start 2P', system-ui; image-rendering: pixelated; }
+        
+        #game-canvas {
+            touch-action: none;
+            image-rendering: crisp-edges;
+            border: 4px solid #334155;
+            box-shadow: 0 0 0 8px #1e2937, 0 25px 50px -12px rgb(0 0 0 / 0.4);
+        }
+
+        .neon-text {
+            text-shadow: 0 0 5px #22d3ee, 0 0 10px #22d3ee, 0 0 20px #67e8f9;
+        }
+
+        .game-container { max-width: 420px; margin: 0 auto; box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.4); }
+
+        .neon-button {
+            transition: all 0.1s ease;
+            box-shadow: 0 0 15px rgba(103, 232, 249, 0.5);
+        }
+        .neon-button:active { transform: scale(0.95); }
+
+        .retro-bg {
+            background-image: linear-gradient(rgba(15, 23, 42, 0.95), rgba(15, 23, 42, 0.95)),
+                repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(103, 232, 249, 0.03) 2px, rgba(103, 232, 249, 0.03) 4px);
+        }
+
+        .heart { animation: pulse 1.5s infinite; }
+        .powerup-icon { animation: powerupGlow 1.2s infinite alternate; }
+
+        @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+        @keyframes powerupGlow { 0% { filter: brightness(1); } 100% { filter: brightness(1.4); } }
+
+        .shop-item {
+            transition: all 0.2s ease;
+        }
+        .shop-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.2);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-white flex items-center justify-center min-h-screen retro-bg">
+    <div class="game-container w-full max-w-[420px] mx-auto">
+        
+        <!-- Header -->
+        <div class="flex items-center justify-between px-5 pt-4 pb-2">
+            <div class="flex items-center gap-x-3">
+                <div class="w-9 h-9 bg-cyan-400 rounded-2xl flex items-center justify-center shadow-[0_0_20px_#67e8f9]">
+                    <i class="fa-solid fa-bolt text-slate-950 text-3xl"></i>
+                </div>
+                <div>
+                    <h1 class="pixel-font text-2xl tracking-[2px] text-cyan-400 neon-text">NEON DASH</h1>
+                    <p class="text-[10px] text-slate-400 -mt-1">HYPER CASUAL v2</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-x-1 bg-slate-900 rounded-2xl px-3 py-1 text-xs">
+                <i class="fa-solid fa-tachometer-alt text-emerald-400"></i>
+                <span id="best-score-header" class="font-mono text-emerald-400">0000</span>
+            </div>
+        </div>
+
+        <!-- Game Canvas -->
+        <div class="relative mx-4 rounded-3xl overflow-hidden border-4 border-slate-700 shadow-2xl" style="box-shadow: 0 0 0 8px #1e2937, 0 25px 50px -12px rgb(0 0 0 / 0.5);">
+            <canvas id="game-canvas" width="400" height="600" class="bg-slate-900 w-full touch-none"></canvas>
+            
+            <!-- Start Overlay -->
+            <div id="start-overlay" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-slate-950/95 via-slate-950/80 to-slate-950/95">
+                <div class="text-center px-6">
+                    <div class="mb-4">
+                        <i class="fa-solid fa-bolt text-6xl text-cyan-400 mb-2"></i>
+                        <h2 class="pixel-font text-4xl text-white tracking-[3px]">NEON<br>DASH</h2>
+                        <p class="text-cyan-300 text-xs tracking-[3px] mt-1">VERSION 2</p>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <button onclick="showCharacterSelect()" 
+                                class="text-xs mb-3 px-4 py-1 bg-slate-800 hover:bg-slate-700 rounded-full flex items-center gap-x-2 mx-auto">
+                            <i class="fa-solid fa-user"></i>
+                            <span id="current-char-name">Personaje: Neon</span>
+                        </button>
+                    </div>
+                    
+                    <p class="text-slate-300 text-sm mb-6 max-w-[240px] mx-auto">Toca para saltar • Recoge power-ups • ¡Sobrevive lo máximo posible!</p>
+                    
+                    <button onclick="startGame()" 
+                            class="neon-button px-10 py-3.5 bg-cyan-400 hover:bg-cyan-300 active:bg-white text-slate-950 font-bold text-lg rounded-2xl flex items-center justify-center gap-x-2 mx-auto shadow-[0_0_25px_#67e8f9]">
+                        <i class="fa-solid fa-play mr-1"></i>
+                        <span>JUGAR</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Game Over Overlay -->
+            <div id="gameover-overlay" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-slate-950/95 via-slate-950/90 to-slate-950/95 p-4">
+                <div class="text-center w-full px-4">
+                    <i class="fa-solid fa-skull text-5xl text-rose-500 mb-2"></i>
+                    <h3 class="pixel-font text-3xl tracking-widest mb-1">GAME OVER</h3>
+                    
+                    <div class="my-4">
+                        <div class="text-xs text-slate-400">PUNTUACIÓN</div>
+                        <div id="final-score" class="pixel-font text-5xl text-white tabular-nums">0000</div>
+                        
+                        <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+                            <div class="bg-slate-800/60 rounded-2xl py-2">
+                                <div class="text-xs text-slate-400">MEJOR</div>
+                                <div id="best-score-final" class="pixel-font text-xl text-emerald-400 tabular-nums">0000</div>
+                            </div>
+                            <div class="bg-slate-800/60 rounded-2xl py-2">
+                                <div class="text-xs text-slate-400">MONEDAS</div>
+                                <div id="coins-collected" class="pixel-font text-xl text-amber-400 tabular-nums">0</div>
+                            </div>
+                            <div class="bg-slate-800/60 rounded-2xl py-2">
+                                <div class="text-xs text-slate-400">VIDAS</div>
+                                <div id="lives-used" class="pixel-font text-xl text-rose-400 tabular-nums">3</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Shop Button -->
+                    <button onclick="showShop()" 
+                            class="w-full mb-2.5 py-2.5 bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 font-bold rounded-2xl flex items-center justify-center gap-x-2 text-sm">
+                        <i class="fa-solid fa-store"></i>
+                        <span>TIENDA (gasta monedas)</span>
+                    </button>
+
+                    <div class="flex gap-3">
+                        <button onclick="watchAdForContinue()" 
+                                class="flex-1 neon-button py-2.5 bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold rounded-2xl flex items-center justify-center gap-x-1.5">
+                            <i class="fa-solid fa-play-circle"></i>
+                            <span>ANUNCIO +1 VIDA</span>
+                        </button>
+                        
+                        <button onclick="restartGame()" 
+                                class="flex-1 py-2.5 bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-900 font-bold rounded-2xl text-sm flex items-center justify-center gap-x-1.5">
+                            <i class="fa-solid fa-redo"></i>
+                            <span>REINICIAR</span>
+                        </button>
+                    </div>
+                    
+                    <button onclick="goToMenu()" class="mt-3 text-xs text-slate-400 hover:text-white flex items-center justify-center gap-x-1 w-full">
+                        <i class="fa-solid fa-home"></i> <span>Volver al menú</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- HUD -->
+            <div id="hud" class="hidden absolute top-0 left-0 right-0 p-3 flex justify-between items-start pointer-events-none">
+                <div class="flex items-center gap-x-2">
+                    <!-- Score -->
+                    <div class="bg-slate-900/90 backdrop-blur px-3 py-1 rounded-2xl flex items-center gap-x-2 text-sm">
+                        <i class="fa-solid fa-tachometer-alt text-cyan-400"></i>
+                        <span id="score-display" class="pixel-font text-lg text-white tabular-nums font-bold">0000</span>
+                    </div>
+                    
+                    <!-- Lives -->
+                    <div id="lives-container" class="flex items-center bg-slate-900/90 backdrop-blur px-2.5 py-1 rounded-2xl gap-x-0.5">
+                        <!-- Hearts added by JS -->
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-x-2">
+                    <!-- Coins -->
+                    <div class="bg-slate-900/90 backdrop-blur px-3 py-1 rounded-2xl flex items-center gap-x-1.5 text-sm">
+                        <i class="fa-solid fa-coins text-amber-400"></i>
+                        <span id="coins-display" class="pixel-font text-lg text-amber-300 tabular-nums font-bold">0</span>
+                    </div>
+                    
+                    <!-- Active Power-up indicator -->
+                    <div id="powerup-indicator" class="hidden bg-slate-900/90 backdrop-blur px-2 py-1 rounded-2xl text-xs flex items-center gap-x-1">
+                        <i id="powerup-icon" class="fa-solid"></i>
+                        <span id="powerup-text" class="font-medium text-xs"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-5 pt-3 pb-5 flex justify-between text-xs text-slate-500">
+            <div onclick="showMonetizationInfo()" class="flex items-center gap-x-1 cursor-pointer hover:text-slate-300">
+                <i class="fa-solid fa-ad"></i>
+                <span class="underline">Monetización AdMob</span>
+            </div>
+            <div class="flex items-center gap-x-1">
+                <span id="version-text">v2.0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Character Select Modal -->
+    <div id="char-modal" onclick="if (event.target.id === 'char-modal') hideCharacterSelect()" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-[200] p-4">
+        <div onclick="event.stopImmediatePropagation()" class="bg-slate-900 rounded-3xl p-5 w-full max-w-[320px]">
+            <h3 class="font-bold text-lg mb-4 flex items-center gap-x-2">
+                <i class="fa-solid fa-user"></i> Elige tu personaje
+            </h3>
+            
+            <div id="character-list" class="grid grid-cols-2 gap-3"></div>
+            
+            <button onclick="hideCharacterSelect()" class="mt-5 w-full py-2.5 bg-slate-700 hover:bg-slate-600 rounded-2xl text-sm">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- Shop Modal -->
+    <div id="shop-modal" onclick="if (event.target.id === 'shop-modal') hideShop()" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-[200] p-4">
+        <div onclick="event.stopImmediatePropagation()" class="bg-slate-900 rounded-3xl p-5 w-full max-w-[340px]">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-lg flex items-center gap-x-2">
+                    <i class="fa-solid fa-store text-amber-400"></i> 
+                    <span>Tienda</span>
+                </h3>
+                <div class="flex items-center gap-x-1 bg-slate-800 px-3 py-1 rounded-2xl text-sm">
+                    <i class="fa-solid fa-coins text-amber-400"></i>
+                    <span id="shop-coins" class="font-mono">0</span>
+                </div>
+            </div>
+            
+            <div class="space-y-2.5" id="shop-items">
+                <!-- Populated by JS -->
+            </div>
+            
+            <button onclick="hideShop()" class="mt-5 w-full py-2.5 bg-slate-700 hover:bg-slate-600 rounded-2xl text-sm">Cerrar tienda</button>
+        </div>
+    </div>
+
+    <script>
+        // ==================== CONFIG & VARIABLES ====================
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d', { alpha: true });
+
+        let gameState = 'menu';
+        let score = 0;
+        let coins = 0;
+        let highScore = parseInt(localStorage.getItem('neonDashHighScore_v2')) || 0;
+        let totalCoins = parseInt(localStorage.getItem('neonDashTotalCoins')) || 0;
+
+        // Characters
+        const characters = [
+            { id: 0, name: "Neon", color: "#67e8f9", accent: "#e0f2fe", shape: "square" },
+            { id: 1, name: "Ruby", color: "#f43f5e", accent: "#fda4af", shape: "circle" },
+            { id: 2, name: "Volt", color: "#a78bfa", accent: "#c4b5fd", shape: "triangle" },
+            { id: 3, name: "Blaze", color: "#fb923c", accent: "#fed7aa", shape: "square" }
+        ];
+        let currentCharacter = parseInt(localStorage.getItem('neonDashCharacter')) || 0;
+
+        // Game objects
+        let player = { x: 90, y: 300, width: 26, height: 26, vy: 0, gravity: 0.62, jumpForce: -11.2, onGround: false, doubleJumpUsed: false };
+        let obstacles = [];
+        let collectibles = [];
+        let powerUps = [];
+        let particles = [];
+
+        let gameSpeed = 2.9;
+        let frame = 0;
+        let lastObstacle = 0;
+        let lastCoin = 0;
+        let lastPowerUp = 0;
+
+        // Lives & Power-ups
+        let lives = 3;
+        let maxLives = 3;
+        let activePowerUp = null; // {type, timer}
+        let shieldActive = false;
+        let shieldTimer = 0;
+
+        // Audio
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(type) {
+            if (!audioCtx) initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            gain.gain.value = 0.3;
+
+            switch(type) {
+                case 'jump':
+                    osc.type = 'sawtooth';
+                    osc.frequency.value = 680;
+                    gain.gain.value = 0.25;
+                    setTimeout(() => { gain.gain.value = 0; }, 180);
+                    break;
+                case 'coin':
+                    osc.type = 'sine';
+                    osc.frequency.value = 920;
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 1400;
+                    setTimeout(() => { gain.gain.value = 0; }, 220);
+                    break;
+                case 'powerup':
+                    osc.type = 'square';
+                    osc.frequency.value = 520;
+                    setTimeout(() => { osc.frequency.value = 780; }, 120);
+                    setTimeout(() => { gain.gain.value = 0; }, 380);
+                    break;
+                case 'hit':
+                    osc.type = 'sawtooth';
+                    osc.frequency.value = 180;
+                    gain.gain.value = 0.4;
+                    setTimeout(() => { gain.gain.value = 0; }, 280);
+                    break;
+                case 'gameover':
+                    osc.type = 'sine';
+                    osc.frequency.value = 220;
+                    setTimeout(() => { osc.frequency.value = 140; }, 300);
+                    setTimeout(() => { gain.gain.value = 0; }, 650);
+                    break;
+            }
+
+            osc.start();
+            setTimeout(() => { osc.stop(); }, 800);
+        }
+
+        // ==================== HELPER FUNCTIONS ====================
+        function updateHighScore() {
+            document.getElementById('best-score-header').innerText = String(highScore).padStart(4, '0');
+        }
+
+        function updateHUD() {
+            document.getElementById('score-display').innerText = String(Math.floor(score)).padStart(4, '0');
+            document.getElementById('coins-display').innerText = coins;
+
+            // Lives
+            const container = document.getElementById('lives-container');
+            container.innerHTML = '';
+            for (let i = 0; i < maxLives; i++) {
+                const heart = document.createElement('i');
+                heart.className = `fa-solid fa-heart text-sm mx-0.5 ${i < lives ? 'text-rose-500 heart' : 'text-slate-600'}`;
+                container.appendChild(heart);
+            }
+
+            // Power-up indicator
+            const indicator = document.getElementById('powerup-indicator');
+            if (activePowerUp && activePowerUp.timer > 0) {
+                indicator.classList.remove('hidden');
+                const icon = document.getElementById('powerup-icon');
+                const text = document.getElementById('powerup-text');
+                
+                if (activePowerUp.type === 'shield') {
+                    icon.className = 'fa-solid fa-shield-alt text-blue-400';
+                    text.innerText = 'ESCUDO';
+                    text.style.color = '#60a5fa';
+                } else if (activePowerUp.type === 'doubleJump') {
+                    icon.className = 'fa-solid fa-arrows-alt-v text-purple-400';
+                    text.innerText = '2x SALTO';
+                    text.style.color = '#c084fc';
+                } else if (activePowerUp.type === 'slowMo') {
+                    icon.className = 'fa-solid fa-clock text-emerald-400';
+                    text.innerText = 'LENTO';
+                    text.style.color = '#34d399';
+                }
+            } else {
+                indicator.classList.add('hidden');
+                activePowerUp = null;
+            }
+        }
+
+        function resetGame() {
+            player.y = 310;
+            player.vy = 0;
+            player.onGround = false;
+            player.doubleJumpUsed = false;
+            
+            obstacles = [];
+            collectibles = [];
+            powerUps = [];
+            particles = [];
+            
+            score = 0;
+            coins = 0;
+            lives = maxLives;
+            gameSpeed = 2.9;
+            frame = 0;
+            lastObstacle = 0;
+            lastCoin = 0;
+            lastPowerUp = 0;
+            shieldActive = false;
+            activePowerUp = null;
+            
+            // Starting platform
+            obstacles.push({ x: 55, y: 410, width: 75, height: 16, type: 'platform', passed: false });
+        }
+
+        // ==================== CHARACTERS ====================
+        function getCurrentCharacter() {
+            return characters[currentCharacter] || characters[0];
+        }
+
+        function drawPlayer() {
+            const char = getCurrentCharacter();
+            const px = player.x;
+            const py = player.y;
+            const pw = player.width;
+            const ph = player.height;
+
+            ctx.save();
+
+            // Shield effect
+            if (shieldActive) {
+                ctx.shadowColor = '#60a5fa';
+                ctx.shadowBlur = 18;
+                ctx.strokeStyle = '#60a5fa';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(px + pw/2, py + ph/2, pw/1.6, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            }
+
+            // Main body
+            ctx.shadowColor = char.color;
+            ctx.shadowBlur = activePowerUp ? 14 : 8;
+            ctx.fillStyle = char.color;
+
+            if (char.shape === 'circle') {
+                ctx.beginPath();
+                ctx.arc(px + pw/2, py + ph/2, pw/2, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (char.shape === 'triangle') {
+                ctx.beginPath();
+                ctx.moveTo(px + pw/2, py);
+                ctx.lineTo(px, py + ph);
+                ctx.lineTo(px + pw, py + ph);
+                ctx.closePath();
+                ctx.fill();
+            } else {
+                ctx.fillRect(px, py, pw, ph);
+            }
+
+            // Accent / highlight
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = char.accent;
+            if (char.shape === 'circle') {
+                ctx.beginPath();
+                ctx.arc(px + pw/2 - 3, py + ph/2 - 3, pw/4.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (char.shape === 'triangle') {
+                ctx.beginPath();
+                ctx.moveTo(px + pw/2, py + 6);
+                ctx.lineTo(px + 6, py + ph - 4);
+                ctx.lineTo(px + pw - 6, py + ph - 4);
+                ctx.closePath();
+                ctx.fill();
+            } else {
+                ctx.fillRect(px + 5, py + 5, pw - 10, ph - 10);
+            }
+
+            ctx.restore();
+        }
+
+        function showCharacterSelect() {
+            const modal = document.getElementById('char-modal');
+            const list = document.getElementById('character-list');
+            list.innerHTML = '';
+
+            characters.forEach((char, index) => {
+                const isSelected = index === currentCharacter;
+                const div = document.createElement('div');
+                div.className = `p-3 rounded-2xl border cursor-pointer flex flex-col items-center ${isSelected ? 'border-cyan-400 bg-slate-800' : 'border-slate-700 hover:border-slate-500 bg-slate-800/50'}`;
+                div.innerHTML = `
+                    <div class="w-12 h-12 mb-2 flex items-center justify-center" style="color: ${char.color}">
+                        <i class="fa-solid fa-${char.shape === 'circle' ? 'circle' : char.shape === 'triangle' ? 'play' : 'square'} text-4xl"></i>
+                    </div>
+                    <div class="text-sm font-medium">${char.name}</div>
+                `;
+                div.onclick = () => {
+                    currentCharacter = index;
+                    localStorage.setItem('neonDashCharacter', currentCharacter);
+                    document.getElementById('current-char-name').innerText = `Personaje: ${char.name}`;
+                    hideCharacterSelect();
+                };
+                list.appendChild(div);
+            });
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function hideCharacterSelect() {
+            const modal = document.getElementById('char-modal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+        }
+
+        // ==================== POWER-UPS & SHOP ====================
+        function spawnPowerUp() {
+            const types = ['shield', 'doubleJump', 'slowMo'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            
+            powerUps.push({
+                x: canvas.width + 10,
+                y: 160 + Math.random() * 240,
+                size: 22,
+                type: type,
+                collected: false
+            });
+            lastPowerUp = frame;
+        }
+
+        function activatePowerUp(type) {
+            playSound('powerup');
+            
+            if (type === 'shield') {
+                shieldActive = true;
+                shieldTimer = 420; // ~7 seconds
+                activePowerUp = { type: 'shield', timer: 420 };
+            } else if (type === 'doubleJump') {
+                activePowerUp = { type: 'doubleJump', timer: 380 };
+                player.doubleJumpUsed = false; // reset for immediate use
+            } else if (type === 'slowMo') {
+                gameSpeed = Math.max(1.6, gameSpeed * 0.55);
+                activePowerUp = { type: 'slowMo', timer: 280 };
+            }
+        }
+
+        function updatePowerUps() {
+            if (!activePowerUp) return;
+
+            activePowerUp.timer--;
+            
+            if (activePowerUp.type === 'shield') {
+                shieldTimer--;
+                if (shieldTimer <= 0) shieldActive = false;
+            }
+            
+            if (activePowerUp.type === 'slowMo' && activePowerUp.timer % 40 === 0) {
+                gameSpeed = Math.min(5.8, gameSpeed + 0.08);
+            }
+            
+            if (activePowerUp.timer <= 0) {
+                if (activePowerUp.type === 'slowMo') {
+                    gameSpeed = Math.min(5.8, gameSpeed * 1.35);
+                }
+                activePowerUp = null;
+            }
+        }
+
+        // Simple Shop
+        function showShop() {
+            const modal = document.getElementById('shop-modal');
+            const container = document.getElementById('shop-items');
+            container.innerHTML = '';
+            
+            document.getElementById('shop-coins').innerText = totalCoins;
+
+            const items = [
+                { id: 'extraLife', name: "Vida Extra", cost: 45, icon: "fa-heart", desc: "+1 vida para la próxima partida" },
+                { id: 'startShield', name: "Escudo Inicial", cost: 65, icon: "fa-shield-alt", desc: "Empieza con escudo activado" },
+                { id: 'unlockChar', name: "Nuevo Personaje", cost: 120, icon: "fa-user-plus", desc: "Desbloquea un personaje aleatorio" }
+            ];
+
+            items.forEach(item => {
+                const canBuy = totalCoins >= item.cost;
+                const div = document.createElement('div');
+                div.className = `shop-item flex items-center justify-between p-3 rounded-2xl border ${canBuy ? 'border-amber-400/60 bg-slate-800' : 'border-slate-700 bg-slate-800/60 opacity-70'}`;
+                div.innerHTML = `
+                    <div class="flex items-center gap-x-3">
+                        <div class="w-9 h-9 flex items-center justify-center text-amber-400">
+                            <i class="fa-solid ${item.icon} text-xl"></i>
+                        </div>
+                        <div>
+                            <div class="font-medium text-sm">${item.name}</div>
+                            <div class="text-xs text-slate-400">${item.desc}</div>
+                        </div>
+                    </div>
+                    <button class="px-4 py-1 text-xs font-bold rounded-xl ${canBuy ? 'bg-amber-400 text-slate-900' : 'bg-slate-700 text-slate-400 cursor-not-allowed'}" 
+                            ${canBuy ? '' : 'disabled'}>
+                        ${item.cost} <i class="fa-solid fa-coins ml-0.5"></i>
+                    </button>
+                `;
+                
+                if (canBuy) {
+                    div.querySelector('button').onclick = () => buyItem(item.id, item.cost, div);
+                }
+                container.appendChild(div);
+            });
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function buyItem(itemId, cost, element) {
+            if (totalCoins < cost) return;
+
+            totalCoins -= cost;
+            localStorage.setItem('neonDashTotalCoins', totalCoins);
+            document.getElementById('shop-coins').innerText = totalCoins;
+
+            if (itemId === 'extraLife') {
+                maxLives = Math.min(5, maxLives + 1);
+                showToast('¡Vida máxima aumentada!');
+            } else if (itemId === 'startShield') {
+                // Will activate on next game start
+                localStorage.setItem('neonDashStartShield', 'true');
+                showToast('¡Escudo inicial activado para la próxima partida!');
+            } else if (itemId === 'unlockChar') {
+                // Unlock random new character (simple system)
+                const unlocked = JSON.parse(localStorage.getItem('neonDashUnlockedChars') || '[0]');
+                let newChar = Math.floor(Math.random() * characters.length);
+                while (unlocked.includes(newChar)) newChar = (newChar + 1) % characters.length;
+                unlocked.push(newChar);
+                localStorage.setItem('neonDashUnlockedChars', JSON.stringify(unlocked));
+                showToast('¡Nuevo personaje desbloqueado!');
+            }
+
+            // Refresh shop
+            setTimeout(() => {
+                hideShop();
+                showShop();
+            }, 600);
+        }
+
+        function hideShop() {
+            const modal = document.getElementById('shop-modal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+        }
+
+        // ==================== GAME LOGIC ====================
+        function startGame() {
+            document.getElementById('start-overlay').classList.add('hidden');
+            document.getElementById('gameover-overlay').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            
+            resetGame();
+            initAudio();
+
+            // Apply start shield if purchased
+            if (localStorage.getItem('neonDashStartShield') === 'true') {
+                shieldActive = true;
+                shieldTimer = 380;
+                activePowerUp = { type: 'shield', timer: 380 };
+                localStorage.removeItem('neonDashStartShield');
+            }
+
+            gameState = 'playing';
+            updateHUD();
+
+            // Spawn initial objects
+            spawnObstacle();
+            spawnCoin();
+            if (Math.random() > 0.6) spawnPowerUp();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function loseLife() {
+            playSound('hit');
+            lives--;
+            updateHUD();
+
+            if (lives <= 0) {
+                gameOver();
+            } else {
+                // Respawn with brief invincibility
+                player.y = 220;
+                player.vy = -5;
+                shieldActive = true;
+                shieldTimer = 120;
+                createExplosion(player.x + 13, player.y + 13, 18, '#f43f5e');
+            }
+        }
+
+        function gameOver() {
+            gameState = 'gameover';
+            playSound('gameover');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('gameover-overlay').classList.remove('hidden');
+
+            const finalScoreEl = document.getElementById('final-score');
+            finalScoreEl.innerText = String(Math.floor(score)).padStart(4, '0');
+
+            document.getElementById('coins-collected').innerText = coins;
+            document.getElementById('lives-used').innerText = maxLives - lives + 1;
+
+            // Save progress
+            totalCoins += coins;
+            localStorage.setItem('neonDashTotalCoins', totalCoins);
+
+            if (Math.floor(score) > highScore) {
+                highScore = Math.floor(score);
+                localStorage.setItem('neonDashHighScore_v2', highScore);
+            }
+            document.getElementById('best-score-final').innerText = String(highScore).padStart(4, '0');
+            updateHighScore();
+
+            createExplosion(player.x + 13, player.y + 13, 30, '#f43f5e');
+        }
+
+        function restartGame() {
+            document.getElementById('gameover-overlay').classList.add('hidden');
+            startGame();
+        }
+
+        function goToMenu() {
+            document.getElementById('gameover-overlay').classList.add('hidden');
+            document.getElementById('start-overlay').classList.remove('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            gameState = 'menu';
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            drawBackground();
+        }
+
+        function watchAdForContinue() {
+            const overlay = document.getElementById('gameover-overlay');
+            overlay.innerHTML = `
+                <div class="text-center px-8 pt-8">
+                    <i class="fa-solid fa-play-circle text-6xl text-violet-400 animate-pulse mb-4"></i>
+                    <p class="text-lg font-medium">Reproduciendo anuncio...</p>
+                    <p class="text-sm text-slate-400 mb-6">Gracias por apoyar Neon Dash</p>
+                    
+                    <div class="w-56 h-2.5 bg-slate-700 rounded-full mx-auto overflow-hidden mb-8">
+                        <div class="h-2.5 bg-violet-500 rounded-full transition-all duration-[2100ms]" style="width:0%" id="ad-progress-bar"></div>
+                    </div>
+                </div>
+            `;
+
+            setTimeout(() => {
+                const bar = document.getElementById('ad-progress-bar');
+                if (bar) bar.style.width = '100%';
+            }, 80);
+
+            setTimeout(() => {
+                lives = Math.min(maxLives, lives + 1);
+                overlay.classList.add('hidden');
+                document.getElementById('hud').classList.remove('hidden');
+                
+                player.y = 200;
+                player.vy = -7;
+                shieldActive = true;
+                shieldTimer = 200;
+                activePowerUp = { type: 'shield', timer: 200 };
+                
+                gameState = 'playing';
+                createParticles(player.x + 13, player.y + 13, 22, '#a78bfa');
+                requestAnimationFrame(gameLoop);
+                showToast('¡Continuaste con una vida extra!');
+            }, 2300);
+        }
+
+        // ==================== SPAWN & UPDATE ====================
+        function spawnObstacle() {
+            const rand = Math.random();
+            let obs = { x: canvas.width + 15, y: 0, width: 28, height: 28, type: 'spike', passed: false };
+
+            if (rand < 0.35) { // Spike
+                obs.y = 370 + Math.random() * 95;
+                obs.height = 38;
+            } else if (rand < 0.65) { // Block
+                obs.type = 'block';
+                obs.y = 290 + Math.random() * 160;
+                obs.width = 24;
+                obs.height = 24;
+            } else if (rand < 0.82) { // Platform
+                obs.type = 'platform';
+                obs.y = 395 + Math.random() * 55;
+                obs.width = 60 + Math.random() * 45;
+                obs.height = 15;
+            } else { // Moving block (new)
+                obs.type = 'moving';
+                obs.y = 260 + Math.random() * 180;
+                obs.width = 22;
+                obs.height = 22;
+                obs.vy = (Math.random() > 0.5 ? 1.2 : -1.2);
+            }
+
+            obstacles.push(obs);
+            lastObstacle = frame;
+        }
+
+        function spawnCoin(isSpecial = false) {
+            const coin = {
+                x: canvas.width + 25,
+                y: 150 + Math.random() * 260,
+                size: isSpecial ? 19 : 15,
+                collected: false,
+                special: isSpecial
+            };
+            collectibles.push(coin);
+            lastCoin = frame;
+        }
+
+        function createParticles(x, y, count, color) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 5.5,
+                    vy: (Math.random() - 0.5) * 5.5 - 1.2,
+                    life: 22 + Math.random() * 18,
+                    color, size: 2.5 + Math.random() * 3
+                });
+            }
+        }
+
+        function createExplosion(x, y, count, color) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 7.5,
+                    vy: (Math.random() - 0.5) * 6 - 2,
+                    life: 28 + Math.random() * 22,
+                    color, size: 3.5 + Math.random() * 3.5
+                });
+            }
+        }
+
+        function checkCollision(a, b) {
+            return !(a.x + a.width < b.x || a.x > b.x + b.width || a.y + a.height < b.y || a.y > b.y + b.height);
+        }
+
+        // ==================== MAIN GAME LOOP ====================
+        function gameLoop() {
+            if (gameState !== 'playing') return;
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            drawBackground();
+
+            // === PLAYER PHYSICS ===
+            player.vy += player.gravity;
+            player.y += player.vy;
+
+            const groundY = 445;
+            if (player.y + player.height > groundY) {
+                player.y = groundY - player.height;
+                player.vy = 0;
+                player.onGround = true;
+                player.doubleJumpUsed = false;
+            }
+            if (player.y < 55) {
+                player.y = 55;
+                player.vy = 0;
+            }
+
+            // Draw player
+            drawPlayer();
+
+            // === OBSTACLES ===
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.x -= gameSpeed;
+
+                if (obs.type === 'moving') {
+                    obs.y += obs.vy;
+                    if (obs.y < 120 || obs.y > 420) obs.vy *= -1;
+                }
+
+                // Draw
+                if (obs.type === 'spike') {
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x, obs.y + obs.height);
+                    ctx.lineTo(obs.x + obs.width / 2, obs.y);
+                    ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = '#fda4af';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                } else if (obs.type === 'block' || obs.type === 'moving') {
+                    ctx.fillStyle = obs.type === 'moving' ? '#c026d3' : '#e11d48';
+                    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                    ctx.fillStyle = '#fda4af';
+                    ctx.fillRect(obs.x + 3, obs.y + 3, obs.width - 6, obs.height - 6);
+                } else { // platform
+                    ctx.fillStyle = '#64748b';
+                    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillRect(obs.x, obs.y, obs.width, 4);
+                }
+
+                // Collision
+                if (checkCollision(player, obs)) {
+                    if (obs.type === 'platform') {
+                        if (player.vy > 0 && player.y + player.height - player.vy <= obs.y + 2) {
+                            player.y = obs.y - player.height;
+                            player.vy = 0;
+                            player.onGround = true;
+                            player.doubleJumpUsed = false;
+                        }
+                    } else if (!shieldActive) {
+                        loseLife();
+                        if (gameState !== 'playing') return;
+                    } else {
+                        // Shield absorbs hit
+                        shieldActive = false;
+                        activePowerUp = null;
+                        createParticles(obs.x + 10, obs.y + 10, 15, '#60a5fa');
+                    }
+                }
+
+                // Score
+                if (!obs.passed && obs.x + obs.width < player.x) {
+                    obs.passed = true;
+                    score += 12;
+                }
+
+                if (obs.x + obs.width < -60) obstacles.splice(i, 1);
+            }
+
+            // === COLLECTIBLES ===
+            for (let i = collectibles.length - 1; i >= 0; i--) {
+                const coin = collectibles[i];
+                coin.x -= gameSpeed * 0.92;
+
+                // Draw
+                ctx.save();
+                ctx.shadowColor = coin.special ? '#fde047' : '#fcd34d';
+                ctx.shadowBlur = coin.special ? 16 : 10;
+                ctx.fillStyle = coin.special ? '#fde047' : '#fcd34d';
+                ctx.beginPath();
+                ctx.arc(coin.x + coin.size/2, coin.y + coin.size/2, coin.size/2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = coin.special ? '#fef08c' : '#fef08c';
+                ctx.beginPath();
+                ctx.arc(coin.x + coin.size/2, coin.y + coin.size/2, coin.size/3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                if (!coin.collected && checkCollision(player, {x: coin.x, y: coin.y, width: coin.size, height: coin.size})) {
+                    coin.collected = true;
+                    const value = coin.special ? 45 : 22;
+                    coins += value;
+                    score += value;
+                    playSound('coin');
+                    createParticles(coin.x + coin.size/2, coin.y + coin.size/2, coin.special ? 18 : 10, '#fcd34d');
+                    showScorePopup(coin.x, coin.y - 10, `+${value}`);
+                }
+
+                if (coin.x + coin.size < -40 || coin.collected) collectibles.splice(i, 1);
+            }
+
+            // === POWER-UPS ===
+            for (let i = powerUps.length - 1; i >= 0; i--) {
+                const pu = powerUps[i];
+                pu.x -= gameSpeed * 0.9;
+
+                // Draw power-up
+                ctx.save();
+                ctx.shadowColor = '#a78bfa';
+                ctx.shadowBlur = 12;
+                ctx.fillStyle = '#a78bfa';
+                ctx.beginPath();
+                ctx.arc(pu.x + pu.size/2, pu.y + pu.size/2, pu.size/2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#e0e7ff';
+                ctx.beginPath();
+                ctx.arc(pu.x + pu.size/2, pu.y + pu.size/2, pu.size/3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // Icon inside
+                ctx.fillStyle = '#1e2937';
+                ctx.font = 'bold 11px Inter';
+                ctx.textAlign = 'center';
+                if (pu.type === 'shield') ctx.fillText('🛡️', pu.x + pu.size/2, pu.y + pu.size/2 + 4);
+                else if (pu.type === 'doubleJump') ctx.fillText('↑↑', pu.x + pu.size/2, pu.y + pu.size/2 + 4);
+                else ctx.fillText('⏱', pu.x + pu.size/2, pu.y + pu.size/2 + 4);
+
+                if (!pu.collected && checkCollision(player, {x: pu.x, y: pu.y, width: pu.size, height: pu.size})) {
+                    pu.collected = true;
+                    activatePowerUp(pu.type);
+                    createParticles(pu.x + pu.size/2, pu.y + pu.size/2, 16, '#a78bfa');
+                }
+
+                if (pu.x + pu.size < -50 || pu.collected) powerUps.splice(i, 1);
+            }
+
+            updatePowerUps();
+
+            // === PARTICLES ===
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                p.vy += 0.12;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                ctx.globalAlpha = Math.max(0.2, p.life / 35);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+            }
+            ctx.globalAlpha = 1;
+
+            // === SPAWNING ===
+            if (frame - lastObstacle > 36 + Math.random() * 22) spawnObstacle();
+            if (frame - lastCoin > 48 + Math.random() * 35) {
+                spawnCoin(Math.random() < 0.18); // 18% special coins
+            }
+            if (frame - lastPowerUp > 95 + Math.random() * 55 && powerUps.length < 2) spawnPowerUp();
+
+            // Difficulty ramp
+            if (frame % 160 === 0 && gameSpeed < 5.8) gameSpeed += 0.085;
+
+            // Passive score
+            score += 0.11;
+            if (frame % 7 === 0) updateHUD();
+
+            // Ground
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            ctx.lineTo(canvas.width, groundY);
+            ctx.stroke();
+
+            frame++;
+            if (gameState === 'playing') requestAnimationFrame(gameLoop);
+        }
+
+        function showScorePopup(x, y, text) {
+            const popup = document.createElement('div');
+            popup.className = 'absolute pixel-font text-xs text-amber-300 pointer-events-none';
+            popup.style.left = `${x + 25}px`;
+            popup.style.top = `${y + 35}px`;
+            popup.innerHTML = text;
+            const container = canvas.parentElement;
+            container.appendChild(popup);
+            setTimeout(() => popup.remove(), 580);
+        }
+
+        function drawBackground() {
+            ctx.strokeStyle = 'rgba(103, 232, 249, 0.05)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < canvas.width; x += 28) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += 28) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+
+            // City / ground detail
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+            ctx.fillRect(0, 475, canvas.width, 140);
+
+            // Stars
+            ctx.fillStyle = 'rgba(103, 232, 249, 0.35)';
+            for (let i = 0; i < 22; i++) {
+                const sx = ((i * 19) + (frame * 0.2)) % canvas.width;
+                ctx.fillRect(sx, 35 + (i % 7) * 14, 1.2, 1.2);
+            }
+        }
+
+        // ==================== INPUT ====================
+        function setupInput() {
+            canvas.addEventListener('mousedown', handleInput);
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                handleInput();
+            }, { passive: false });
+
+            document.addEventListener('keydown', (e) => {
+                if ((e.key === ' ' || e.key === 'ArrowUp') && gameState === 'playing') {
+                    e.preventDefault();
+                    doJump();
+                }
+                if (e.key.toLowerCase() === 'r' && gameState === 'gameover') restartGame();
+                if (gameState === 'menu' && (e.key === ' ' || e.key === 'Enter')) startGame();
+            });
+        }
+
+        function handleInput() {
+            if (gameState === 'playing') {
+                doJump();
+            } else if (gameState === 'menu') {
+                startGame();
+            } else if (gameState === 'gameover') {
+                restartGame();
+            }
+        }
+
+        function doJump() {
+            if (player.onGround) {
+                player.vy = player.jumpForce;
+                player.onGround = false;
+                playSound('jump');
+                createParticles(player.x + 13, player.y + player.height, 7, '#67e8f9');
+            } else if (!player.doubleJumpUsed && (activePowerUp && activePowerUp.type === 'doubleJump' || !activePowerUp)) {
+                // Double jump available
+                player.vy = player.jumpForce * 0.92;
+                player.doubleJumpUsed = true;
+                playSound('jump');
+                createParticles(player.x + 13, player.y + player.height * 0.6, 9, '#c084fc');
+            }
+        }
+
+        function showToast(msg) {
+            const t = document.createElement('div');
+            t.className = 'fixed bottom-7 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-xs px-4 py-2 rounded-2xl flex items-center gap-x-2 z-[300]';
+            t.innerHTML = `<i class="fa-solid fa-check-circle text-emerald-400"></i> <span>${msg}</span>`;
+            document.body.appendChild(t);
+            setTimeout(() => { t.style.transition = 'all .25s ease'; t.style.opacity = '0'; setTimeout(() => t.remove(), 180); }, 2100);
+        }
+
+        function showMonetizationInfo() {
+            const m = document.createElement('div');
+            m.className = 'fixed inset-0 bg-black/70 flex items-center justify-center z-[200] p-4';
+            m.innerHTML = `
+                <div class="bg-slate-900 rounded-3xl p-6 max-w-sm w-full">
+                    <h3 class="font-bold mb-3">Monetización AdMob (Recomendada)</h3>
+                    <div class="space-y-3 text-sm text-slate-300">
+                        <div>• <strong>Rewarded Video</strong>: Continuar después de morir (ya implementado)</div>
+                        <div>• <strong>Interstitial</strong>: Cada 3-4 partidas</div>
+                        <div>• <strong>Banner</strong>: Parte inferior</div>
+                    </div>
+                    <p class="text-xs mt-4 text-slate-400">Reemplaza las llamadas simuladas con el SDK real de AdMob para producción.</p>
+                    <button onclick="this.closest('.fixed').remove()" class="mt-5 w-full py-2.5 bg-slate-700 hover:bg-slate-600 rounded-2xl text-sm">Entendido</button>
+                </div>
+            `;
+            document.body.appendChild(m);
+        }
+
+        function initGame() {
+            updateHighScore();
+            setupInput();
+
+            // Initial draw
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            drawBackground();
+
+            // Preview player
+            const char = getCurrentCharacter();
+            ctx.shadowColor = char.color;
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = char.color;
+            ctx.fillRect(95, 305, 26, 26);
+            ctx.shadowBlur = 0;
+
+            // Preview coin
+            ctx.shadowColor = '#fcd34d';
+            ctx.shadowBlur = 8;
+            ctx.fillStyle = '#fcd34d';
+            ctx.beginPath();
+            ctx.arc(290, 195, 8, 0, Math.PI*2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            document.getElementById('current-char-name').innerText = `Personaje: ${getCurrentCharacter().name}`;
+
+            // Keyboard hint
+            setTimeout(() => {
+                if (gameState === 'menu') {
+                    const hint = document.createElement('div');
+                    hint.className = 'absolute bottom-8 left-1/2 -translate-x-1/2 text-[10px] text-slate-500 flex items-center gap-x-1';
+                    hint.innerHTML = `Toca la pantalla o presiona ESPACIO`;
+                    canvas.parentElement.appendChild(hint);
+                    setTimeout(() => hint.remove(), 4200);
+                }
+            }, 3200);
+
+            console.log('%c[Neon Dash v2] Juego hyper-casual mejorado listo.', 'color:#64748b');
+        }
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
